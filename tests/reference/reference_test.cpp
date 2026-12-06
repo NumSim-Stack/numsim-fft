@@ -23,10 +23,11 @@ TEST(reference_dft, delta_transforms_to_ones) {
 TEST(reference_dft, single_mode_transforms_to_spike) {
   std::size_t const n{12}, m{5};
   std::vector<ref::complex> x(n);
-  for (std::size_t j{0}; j < n; ++j) {
-    auto const a{2 * ref::pi * static_cast<ref::real>(j * m) / n};
-    x[j] = {std::cos(a), std::sin(a)};
-  }
+  // exp(2 pi i j m / n) from the exactly reduced twiddles: an unreduced angle
+  // j m up to 55 in long double = double is off by ~3e-15 on its own.
+  for (std::size_t j{0}; j < n; ++j)
+    x[j] = {ref::detail::to_real(ref::cos_pi(2 * j * m, n)),
+            ref::detail::to_real(ref::sin_pi(2 * j * m, n))};
   std::vector<ref::complex> expected(n, 0);
   expected[m] = static_cast<ref::real>(n);
   EXPECT_LT(test::relative_error(ref::dft(x, -1), expected), tight);
