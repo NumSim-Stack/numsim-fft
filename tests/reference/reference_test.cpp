@@ -7,11 +7,15 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <limits>
+
 using numsim::fft::axis_kind;
 
 namespace {
-constexpr long double tight{1e-15L};
-}
+// long double is double on ARM64 and with MSVC, so the bound follows its precision.
+constexpr long double tight{std::max(1e-15L, 32 * std::numeric_limits<ref::real>::epsilon())};
+} // namespace
 
 TEST(reference_dft, delta_transforms_to_ones) {
   std::vector<ref::complex> x(7, 0);
