@@ -23,10 +23,11 @@ TEST(reference_dft, delta_transforms_to_ones) {
 TEST(reference_dft, single_mode_transforms_to_spike) {
   std::size_t const n{12}, m{5};
   std::vector<ref::complex> x(n);
-  for (std::size_t j{0}; j < n; ++j) {
-    auto const a{2 * ref::pi * static_cast<ref::real>(j * m) / n};
-    x[j] = {std::cos(a), std::sin(a)};
-  }
+  // exp(2 pi i j m / n) from the exactly reduced twiddles: an unreduced angle
+  // j m up to 55 in long double = double is off by ~3e-15 on its own.
+  for (std::size_t j{0}; j < n; ++j)
+    x[j] = {ref::detail::to_real(ref::cos_pi(2 * j * m, n)),
+            ref::detail::to_real(ref::sin_pi(2 * j * m, n))};
   std::vector<ref::complex> expected(n, 0);
   expected[m] = static_cast<ref::real>(n);
   EXPECT_LT(test::relative_error(ref::dft(x, -1), expected), tight);
@@ -94,4 +95,27 @@ TEST(reference_along_axis, picks_strided_lines_with_components) {
   // axis 0 it holds the value of point (1,1) component 1: (1*3+1)*2+1 = 9.
   EXPECT_EQ(out[3], 9);
   EXPECT_EQ(out[9], 3);
+}
+
+TEST(reference_dft, twiddles_are_exact_beyond_long_double) {
+  // cos and sin of pi p / q at angles with known values, including arguments that
+  // need the integer reduction; the reference must carry about 106 bits.
+  using ref::detail::acc;
+  acc const half{ref::detail::to_acc(0.5L)};
+  struct known {
+    std::size_t p, q;
+    bool sine;
+    long double value; // exactly 1/2 or -1/2
+  };
+  for (auto const &[p, q, sine, value] :
+       {known{1, 3, false, 0.5L}, known{1, 6, true, 0.5L}, known{5, 6, true, 0.5L},
+        known{2, 3, false, -0.5L}, known{7, 6, true, -0.5L}, known{6001, 6, true, 0.5L},
+        known{4, 3, false, -0.5L}, known{11, 6, true, -0.5L}}) {
+    acc const v{sine ? ref::sin_pi(p, q) : ref::cos_pi(p, q)};
+    acc const expected{value > 0 ? half : -half};
+    EXPECT_LT(std::abs(ref::detail::to_real(v - expected)), 1e-30L) << p << "/" << q;
+  }
+  // cos(pi/4)^2 = 1/2
+  acc const c{ref::cos_pi(1, 4)};
+  EXPECT_LT(std::abs(ref::detail::to_real(c * c - half)), 1e-30L);
 }

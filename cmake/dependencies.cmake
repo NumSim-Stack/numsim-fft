@@ -6,6 +6,10 @@
 include(cmake/numsim_bootstrap.cmake)
 include(NumSimDependency)
 include(NumSimWarnings)
+# Release when no build type is given; NUMSIM_ARCH picks the instruction set to vectorize for.
+# Before the dependencies, so they are compiled the same way.
+include(NumSimOptimization)
+numsim_optimization()
 
 # ---------------------------------------------------------------------------
 # tmech (required)
