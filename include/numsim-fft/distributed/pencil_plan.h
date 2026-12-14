@@ -187,6 +187,8 @@ private:
         rows_pipeline<Sz>(C).a_to_b(
             z_out->data(), y_in->data(), ws, [&](size_type j) { z_pass(rows_of(j).first, rows_of(j).second); },
             [&](size_type j) { y_pass(rows_of(j).first, rows_of(j).second); });
+        // rows without points ran no pass: agree before the column exchange
+        status = detail::agree_on(_comm, status);
         if (status && col_exchange)
           cols_transpose<Sy>(C).a_to_b(y_out->data(), x_in->data(), ws);
       } else {
@@ -198,6 +200,7 @@ private:
               y_pass(rows_of(j).first, rows_of(j).second);
             },
             [](size_type) {});
+        status = detail::agree_on(_comm, status);
       }
       if (!status)
         return status;
@@ -286,7 +289,7 @@ private:
           z_pass(rows_of(j).first, rows_of(j).second);
         });
       }
-      return status;
+      return detail::agree_on(_comm, status); // rows without points ran no pass
     }
     return _plan_x.template run<false>(in, *x_out, exec, T(1), ws)
         .and_then([&]() -> expected<void, error> {

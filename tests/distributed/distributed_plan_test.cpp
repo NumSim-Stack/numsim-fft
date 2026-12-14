@@ -301,6 +301,26 @@ TEST(distributed_plan, overlapped_exchange_with_hooks_matches_blocking) {
   EXPECT_TRUE(std::ranges::equal(a.scalars(), b.scalars()));
 }
 
+TEST(distributed_plan, a_failing_pass_with_overlapped_exchange_is_reported_on_every_rank) {
+  // N0 = 1: ranks without rows run no local pass, yet must report its error
+  // (a real field for a c2c plan: domain_mismatch)
+  auto const p{distributed_plan<double, 3>::create(world(), {1, 4, 3}, transform_domain::complex_to_complex, {},
+                                                   {.exchange_chunks = 2})
+                   .value()};
+  field<double, 3> real{p.local_physical_extents()};
+  field<std::complex<double>, 3> spectrum{p.local_spectral_extents()};
+  auto const f{p.forward(real, spectrum)};
+  EXPECT_FALSE(f.has_value()); // no ASSERT: every rank must reach the next collective
+  if (!f) {
+    EXPECT_EQ(f.error(), error::domain_mismatch);
+  }
+  auto const b{p.backward(spectrum, real)};
+  EXPECT_FALSE(b.has_value()); // no ASSERT: every rank must reach the next collective
+  if (!b) {
+    EXPECT_EQ(b.error(), error::domain_mismatch);
+  }
+}
+
 TEST(distributed_plan, is_move_only) {
   static_assert(!std::is_copy_constructible_v<distributed_plan<double, 3>>);
   static_assert(!std::is_copy_assignable_v<distributed_plan<double, 3>>);

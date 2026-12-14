@@ -251,7 +251,7 @@ private:
                                                                       pre.data() + r0 * pre_row, exec, T(1), ws);
         },
         [](size_type) {});
-    return status;
+    return detail::agree_on(_comm, status); // ranks without rows ran no pass
   }
 
   /// cols -> rows exchange pipelined with the local backward passes.
@@ -273,7 +273,7 @@ private:
             status = local_chunk(r1 - r0).template run_ptr<false, C>(pre.data() + r0 * pre_row,
                                                                        out.data() + r0 * out_row, exec, s, ws);
         });
-    return status;
+    return detail::agree_on(_comm, status); // ranks without rows ran no pass
   }
 
   /// rows <-> cols as a pipelined exchange: a = physical axis 0 (rows),

@@ -272,6 +272,25 @@ TEST(pencil_plan, overlapped_exchange_against_the_serial_plan) {
     check<tensor2, ctensor2>(extents{8, 7, 6}, transform_domain::real_to_complex, {}, {.exchange_chunks = k});
 }
 
+TEST(pencil_plan, a_failing_pass_with_overlapped_exchange_is_reported_on_every_rank) {
+  // N0 = 1: on grids with P0 > 1 some rows have no points and run no pass,
+  // yet must report its error (a real field for a c2c plan) instead of
+  // entering the next exchange alone
+  for (auto const grid : grids()) {
+    SCOPED_TRACE(testing::Message() << "grid " << grid[0] << " x " << grid[1] << ", rank " << world().rank());
+    auto const p{pencil_plan<double>::create(world(), {1, 4, 4}, transform_domain::complex_to_complex, {},
+                                             {.exchange_chunks = 2}, grid)
+                     .value()};
+    field<double, 3> const real{p.local_physical_extents()};
+    field<C, 3> spectrum{p.local_spectral_extents()};
+    auto const f{p.forward(real, spectrum)};
+    EXPECT_FALSE(f.has_value()); // no ASSERT: every rank must reach the next collective
+    if (!f) {
+      EXPECT_EQ(f.error(), error::domain_mismatch);
+    }
+  }
+}
+
 TEST(pencil_plan, is_move_only) {
   static_assert(!std::is_copy_constructible_v<pencil_plan<double>>);
   auto p{make_pencil_c2c_plan<double>(world(), extents{4, 4, 4}).value()};
