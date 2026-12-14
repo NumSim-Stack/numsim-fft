@@ -89,3 +89,15 @@ TEST(workspace, one_shot_api_accepts_a_workspace) {
   auto const X{fft(x, {}, {}, sequential_executor{}, &ws)};
   ASSERT_TRUE(X.has_value());
 }
+
+TEST(workspace, objects_keep_their_address_when_later_slots_are_added) {
+  // Plans hold references to several slots at once; std::any keeps small
+  // objects inline, so growing the slot storage must not move them.
+  workspace<double> ws;
+  auto const keep = [](int const &) { return true; };
+  int &first{ws.object<int>(0, [] { return 1; }, keep)};
+  for (std::size_t slot{1}; slot < 64; ++slot)
+    ws.object<int>(slot, [] { return 2; }, keep);
+  EXPECT_EQ(&first, &ws.object<int>(0, [] { return 3; }, keep));
+  EXPECT_EQ(first, 1);
+}

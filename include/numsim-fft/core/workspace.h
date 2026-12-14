@@ -7,6 +7,7 @@
 #include <any>
 #include <complex>
 #include <cstddef>
+#include <deque>
 #include <vector>
 
 namespace numsim::fft {
@@ -57,6 +58,7 @@ public:
   /**
    * @brief Typed object in `slot` (e.g. a temporary field). The object is
    * built with `make()` on first use or when `valid(object)` is false.
+   * The reference stays valid while the slot holds that object.
    */
   template <typename Obj, typename Make, typename Valid>
   Obj &object(size_type slot, Make &&make, Valid &&valid) {
@@ -85,7 +87,8 @@ private:
 
   std::vector<buffer_type> _buffers;
   std::vector<buffer_type> _chunks;
-  std::vector<std::any> _objects;
+  // a deque: adding slots must not move small objects that std::any stores inline
+  std::deque<std::any> _objects;
 };
 
 /// Slots used by the library's plans (users may use any slot >= user_base).
