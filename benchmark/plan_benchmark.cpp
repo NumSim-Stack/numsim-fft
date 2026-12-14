@@ -12,8 +12,8 @@ template <typename Exec> static void r2c_rank2_3d(benchmark::State &state) {
   field<tmech::tensor<std::complex<double>, 3, 2>, 3> hat{plan.spectral_extents()};
   Exec const exec{};
   for (auto _ : state) {
-    (void)plan.forward(eps, hat, exec);
-    (void)plan.backward(hat, eps, exec);
+    [[maybe_unused]] auto const forward_status{plan.forward(eps, hat, exec)};
+    [[maybe_unused]] auto const backward_status{plan.backward(hat, eps, exec)};
     benchmark::DoNotOptimize(eps.data());
   }
   state.counters["Mpoints/s"] = benchmark::Counter(
