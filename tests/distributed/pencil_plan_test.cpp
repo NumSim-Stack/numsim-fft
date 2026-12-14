@@ -281,12 +281,33 @@ TEST(pencil_plan, a_failing_pass_with_overlapped_exchange_is_reported_on_every_r
     auto const p{pencil_plan<double>::create(world(), {1, 4, 4}, transform_domain::complex_to_complex, {},
                                              {.exchange_chunks = 2}, grid)
                      .value()};
-    field<double, 3> const real{p.local_physical_extents()};
+    field<double, 3> real{p.local_physical_extents()};
     field<C, 3> spectrum{p.local_spectral_extents()};
     auto const f{p.forward(real, spectrum)};
     EXPECT_FALSE(f.has_value()); // no ASSERT: every rank must reach the next collective
     if (!f) {
       EXPECT_EQ(f.error(), error::domain_mismatch);
+    }
+    auto const b{p.backward(spectrum, real)};
+    EXPECT_FALSE(b.has_value()); // no ASSERT: every rank must reach the next collective
+    if (!b) {
+      EXPECT_EQ(b.error(), error::domain_mismatch);
+    }
+    // r2c with a complex physical field: only the axis-2 pass fails
+    auto const q{pencil_plan<double>::create(world(), {1, 4, 4}, transform_domain::real_to_complex, {},
+                                             {.exchange_chunks = 2}, grid)
+                     .value()};
+    field<C, 3> physical{q.local_physical_extents()};
+    field<C, 3> half{q.local_spectral_extents()};
+    auto const rf{q.forward(physical, half)};
+    EXPECT_FALSE(rf.has_value());
+    if (!rf) {
+      EXPECT_EQ(rf.error(), error::domain_mismatch);
+    }
+    auto const rb{q.backward(half, physical)};
+    EXPECT_FALSE(rb.has_value());
+    if (!rb) {
+      EXPECT_EQ(rb.error(), error::domain_mismatch);
     }
   }
 }
