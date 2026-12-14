@@ -82,18 +82,17 @@ private:
   /// contiguous run that chunk j moves between `q`'s side (b columns of q
   /// for the a layout of this rank, a rows of q for the b layout).
   template <bool AtoB, typename F> void runs(size_type j, size_type q, F const &f) const {
-    size_type const al{_a.local_size(_rank)}, A{_a.global_size()}, B{_b.global_size()}, bl{_b.local_size(_rank)};
+    size_type const al{_a.local_size(_rank)}, bl{_b.local_size(_rank)};
+    [[maybe_unused]] size_type const A{_a.global_size()}, B{_b.global_size()};
     auto const [o0, o1]{outer_rows(j)};
     // a-layout side: this rank's a rows, q's b columns; b-layout side: q's a
     // rows, this rank's b columns. Which one this rank sends depends on AtoB.
     if constexpr (AtoB) {
-      (void)A;
       auto const [i0, i1]{a_rows(j, _rank)};
       for (size_type o{o0}; o < o1; ++o)
         for (size_type i{i0}; i < i1; ++i)
           f(((o * al + i) * B + _b.offset(q)) * _R, _b.local_size(q) * _R);
     } else {
-      (void)B;
       auto const [i0, i1]{a_rows(j, q)};
       for (size_type o{o0}; o < o1; ++o)
         for (size_type i{i0}; i < i1; ++i)
