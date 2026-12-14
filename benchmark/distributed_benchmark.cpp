@@ -33,8 +33,9 @@ template <typename Plan> double time_pair(mpl::communicator const &comm, Plan co
     x.data()[i] = static_cast<double>((i * 7919) % 1000) / 1000.0;
   field<ctensor2, 3> X{p.local_spectral_extents()};
   workspace<double> ws;
-  (void)p.forward(x, X, sequential_executor{}, ws); // warm-up: buffers, layouts
-  (void)p.backward(X, x, sequential_executor{}, ws);
+  // warm-up: buffers, layouts
+  [[maybe_unused]] auto const warm_forward{p.forward(x, X, sequential_executor{}, ws)};
+  [[maybe_unused]] auto const warm_backward{p.backward(X, x, sequential_executor{}, ws)};
   std::vector<double> times;
   for (int r{0}; r < repetitions; ++r) {
     comm.barrier();
