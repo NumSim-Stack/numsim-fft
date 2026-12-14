@@ -33,13 +33,11 @@ TEST(transpose_sizes, rejects_when_only_the_displacements_overflow_int) {
   // 8 ranks: each message is n0 * m1 * R < INT_MAX but a local slab
   // n0 * M1 * R (the largest displacement) is not.
   std::size_t const R{1u << 20};
-  slab_decomposition const rows{8 * 200, 8}, cols{8 * 200, 8}; // n0 = m1 = 200
+  [[maybe_unused]] slab_decomposition const rows{8 * 200, 8}, cols{8 * 200, 8}; // n0 = m1 = 200
   // message: 200*200*2^20 = 4.19e10 > INT_MAX already; scale down
   slab_decomposition const rows2{8 * 40, 8}, cols2{8 * 40, 8}; // n0 = m1 = 40
   auto const s{detail::transpose_sizes(rows2, cols2, R)};
   EXPECT_LT(s.largest_message, static_cast<std::size_t>(std::numeric_limits<int>::max()));
   EXPECT_GT(s.largest_local_total, static_cast<std::size_t>(std::numeric_limits<int>::max()));
   EXPECT_FALSE(detail::transpose_fits_int(rows2, cols2, R));
-  (void)rows;
-  (void)cols;
 }
