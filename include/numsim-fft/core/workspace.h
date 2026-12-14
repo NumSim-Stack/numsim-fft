@@ -7,6 +7,7 @@
 #include <any>
 #include <complex>
 #include <cstddef>
+#include <deque>
 #include <vector>
 
 namespace numsim::fft {
@@ -57,6 +58,7 @@ public:
   /**
    * @brief Typed object in `slot` (e.g. a temporary field). The object is
    * built with `make()` on first use or when `valid(object)` is false.
+   * The reference stays valid while the slot holds that object.
    */
   template <typename Obj, typename Make, typename Valid>
   Obj &object(size_type slot, Make &&make, Valid &&valid) {
@@ -85,7 +87,8 @@ private:
 
   std::vector<buffer_type> _buffers;
   std::vector<buffer_type> _chunks;
-  std::vector<std::any> _objects;
+  // a deque: adding slots must not move small objects that std::any stores inline
+  std::deque<std::any> _objects;
 };
 
 /// Slots used by the library's plans (users may use any slot >= user_base).
@@ -96,6 +99,10 @@ inline constexpr std::size_t transpose_b{2};     ///< distributed: transposed fi
 inline constexpr std::size_t send{3};            ///< distributed: packed send buffer
 inline constexpr std::size_t receive{4};         ///< distributed: packed receive buffer
 inline constexpr std::size_t transpose_cache{5}; ///< distributed: MPI layouts
+inline constexpr std::size_t pencil_y{6};        ///< pencil: field around the axis-1 pass
+inline constexpr std::size_t pencil_x{7};        ///< pencil: field around the axis-0 pass
+inline constexpr std::size_t pencil_rows_cache{8}; ///< pencil: MPI layouts, axes 1 <-> 2
+inline constexpr std::size_t pencil_cols_cache{9}; ///< pencil: MPI layouts, axes 0 <-> 1
 inline constexpr std::size_t user_base{16};
 } // namespace workspace_slot
 
