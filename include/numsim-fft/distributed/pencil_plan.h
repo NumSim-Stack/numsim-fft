@@ -32,7 +32,8 @@ public:
   using offsets_type = std::array<size_type, 3>;
 
   /// `grid` {0, 0} picks default_grid(); otherwise P0 * P1 must equal the
-  /// number of ranks (error::invalid_process_grid).
+  /// number of ranks, and the grid must be the same on every rank
+  /// (error::invalid_process_grid on every rank).
   [[nodiscard]] static expected<pencil_plan, error>
   create(mpl::communicator const &comm, extents_type const &global, transform_domain domain,
          kinds_type const &kinds, plan_options const &options = {}, grid_type grid = {0, 0}) {
@@ -42,7 +43,7 @@ public:
     auto const ranks{static_cast<size_type>(comm.size())};
     if (grid[0] == 0 && grid[1] == 0)
       grid = default_grid(ranks, global[0]);
-    if (grid[0] * grid[1] != ranks)
+    if (!same_valid_grid(comm, grid))
       return unexpected(error::invalid_process_grid);
     return pencil_plan{comm, *serial, domain, kinds, options, grid};
   }
@@ -301,6 +302,16 @@ private:
 
   template <typename F> static F &temporary(workspace<T> &ws, size_type slot, extents_type const &e) {
     return ws.template object<F>(slot, [&] { return F{e}; }, [&](F const &f) { return f.extents() == e; });
+  }
+
+  /// Collective: P0 * P1 covers the ranks and P0 is the same on every rank.
+  static bool same_valid_grid(mpl::communicator const &comm, grid_type const &grid) {
+    auto const ranks{static_cast<size_type>(comm.size())};
+    bool const valid{grid[0] != 0 && ranks % grid[0] == 0 && grid[1] == ranks / grid[0]};
+    unsigned long long lo{valid ? grid[0] : 0}, hi{lo}; // 0: invalid on this rank
+    comm.allreduce(mpl::min<unsigned long long>(), lo);
+    comm.allreduce(mpl::max<unsigned long long>(), hi);
+    return lo != 0 && lo == hi;
   }
 
   bool all_ranks_match(bool local) const {

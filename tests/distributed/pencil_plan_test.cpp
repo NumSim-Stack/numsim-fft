@@ -164,6 +164,19 @@ TEST(pencil_plan, a_grid_that_does_not_cover_the_ranks_is_rejected) {
   EXPECT_EQ(p.error(), error::invalid_process_grid);
 }
 
+TEST(pencil_plan, a_grid_that_differs_between_ranks_is_rejected_on_every_rank) {
+  // valid on each rank, but the ranks would split into different rows
+  grid2 const grid{world().rank() == 0 ? grid2{ranks(), 1} : grid2{1, ranks()}};
+  auto const p{pencil_plan<double>::create(world(), extents{4, 4, 4}, transform_domain::complex_to_complex, {}, {},
+                                           grid)};
+  if (ranks() == 1) {
+    EXPECT_TRUE(p.has_value());
+  } else {
+    ASSERT_FALSE(p.has_value());
+    EXPECT_EQ(p.error(), error::invalid_process_grid);
+  }
+}
+
 TEST(pencil_plan, errors_are_agreed_on_by_all_ranks) {
   auto const p{make_pencil_c2c_plan<double>(world(), extents{6, 6, 6}).value()};
   auto in_extents{p.local_physical_extents()};
